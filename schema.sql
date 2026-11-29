@@ -56,6 +56,12 @@ CREATE TABLE sku (
         alcohol_classification IN ('alcoholic', 'nonAlcoholic', 'unknown')
     ),
     artwork_classification_json TEXT NOT NULL DEFAULT '{}',
+    -- The diet answer (FoodIndex/product_diet.py): three letters for vegan, vegetarian,
+    -- pescatarian, each y (fits), n (does not), u (not decided); NULL when nothing is decided.
+    -- diet_marks keeps what it was read from: the pack's vegan and vegetarian label, then the
+    -- database's reading of the ingredient list for each.
+    diet TEXT,
+    diet_marks TEXT,
     nutrient_count INTEGER NOT NULL,
     micronutrient_count INTEGER NOT NULL,
     completeness REAL,

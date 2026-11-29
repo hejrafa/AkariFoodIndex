@@ -43,6 +43,39 @@ categories, an explicit alcohol classification, and an evidence-backed artwork
 classification. Mass and volume stay separate: the index does not infer
 density or convert milliliters to grams.
 
+### The diet answer of a product
+
+Every `sku` row carries two more columns, read from the product database's own
+marks by `product_diet.py` (the rule in code, and the only place it lives):
+
+- `diet`: three letters, one per diet in the order vegan, vegetarian,
+  pescatarian: `y` the product fits, `n` it does not, `u` not decided. `NULL`
+  means nothing is decided for any of the three. Nine answers exist: `yyy`,
+  `uyy`, `nyy`, `uuy`, `nuy`, `nny`, `nuu`, `nnu`, `nnn`.
+- `diet_marks`: four letters that say what the answer was read from: the
+  pack's vegan and vegetarian label (`y` or `-`), then Open Food Facts' reading
+  of the ingredient list for vegan and for vegetarian (`y`, `n`, `m` maybe,
+  `u` unknown, `-` no reading).
+
+The rule reads `labels_tags`, `ingredients_analysis_tags`, `allergens_tags`,
+`traces_tags` and `categories_tags`. A vegan or vegetarian label on the pack
+is a yes unless a declared allergen (milk, egg, fish, crustaceans, molluscs) or
+the ingredient reading contradicts it; then nothing is decided. Without a
+label, an animal ingredient in the reading is a no and a full plant reading a
+yes; a declared animal allergen is a no unless the entry lists the same
+allergen as a trace; "maybe" and "unknown" decide nothing. Where there is no
+reading, the shelf decides what it can: a product filed under meat, fish,
+dairy or eggs, and not also under a plant shelf (meat analogues, dairy
+substitutes), is not vegan, and a meat or fish product not vegetarian. What a
+vegetarian eats fits the pescatarian; beyond that only the shelf says
+anything (a fish product fits, a meat product does not). Unknown is never
+"fits" and never "does not fit". `diets/product-diet-cases.json` holds one
+case per branch of the rule; the tests build every case into a pack.
+
+The columns were added on 29 November 2026 inside schema v4: an app that does
+not know them reads the pack as before, and an app that does reads a pack
+without them as "no answer".
+
 Akari downloads only the selected market database into Application Support and
 keeps at most one market database at a time. Full products the person opens or
 scans are retained in a capped 250-item hot cache. Neither generated catalogue
@@ -127,11 +160,15 @@ python3 -m unittest discover -p 'test_*.py'
 ```
 
 `test_index.py` builds small catalogues through the builder and checks the
-four rules, the family and SKU shape, the localized names, the serving basis
-and the alcohol classification; its rule 4 case needs `chains/menu-claims.json`
-fetched as above. `test_classification.py`, `test_food_quality.py`,
+four rules, the family and SKU shape, the localized names, the serving basis,
+the alcohol classification and every case of the diet rule; its rule 4 case
+needs `chains/menu-claims.json` fetched as above. `test_classification.py`, `test_food_quality.py`,
 `test_release.py` and `test_serving_validation.py` cover the artwork rules, the
 category taxonomy, the release manifests and the serving identities.
+`verify_release.py`, which the refresh runs on the built files, also refuses a
+market file without the two diet columns, with a malformed answer or mark, or
+(in a market of a thousand products or more) with fewer than one product in a
+hundred answered.
 
 ## Publishing
 

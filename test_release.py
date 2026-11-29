@@ -1,11 +1,12 @@
 import json
 import pathlib
+import sqlite3
 import sys
 import tempfile
 import unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 from prepare_release import prepare
-from verify_release import verify_reference_coverage, verify_rejections
+from verify_release import verify_diet, verify_reference_coverage, verify_rejections
 
 
 class ReferenceCoverageTests(unittest.TestCase):
@@ -63,6 +64,25 @@ class ReleaseCompatibilityTests(unittest.TestCase):
             sidecar.write_text(json.dumps(lines[0])+'\n')
             with self.assertRaises(ValueError):
                 verify_rejections(root,'DE',asset)
+
+    def test_a_market_file_needs_its_diet_answers(self):
+        """A pack leaves the build only with both diet columns, well-formed answers and marks, and some products answered."""
+        def database(columns, rows):
+            db=sqlite3.connect(':memory:')
+            db.execute(f'CREATE TABLE sku (barcode TEXT{columns})')
+            db.executemany(f'INSERT INTO sku VALUES ({",".join("?"*len(rows[0]))})',rows)
+            return db
+        verify_diet(database(', diet TEXT, diet_marks TEXT',[('1','yyy','yyyy'),('2',None,'----'),('3','nnu','--nn')]),'DE')
+        for columns,rows in [
+            ('',[('1',)]),
+            (', diet TEXT, diet_marks TEXT',[('1','yny','yyyy')]),
+            (', diet TEXT, diet_marks TEXT',[('1','uuu','----')]),
+            (', diet TEXT, diet_marks TEXT',[('1','yyy','yes')]),
+            (', diet TEXT, diet_marks TEXT',[('1','yyy',None)]),
+            (', diet TEXT, diet_marks TEXT',[(str(index),None,'----') for index in range(1000)]),
+        ]:
+            with self.assertRaises(ValueError):
+                verify_diet(database(columns,rows),'DE')
 
     def test_old_apps_keep_immutable_catalogue_and_new_apps_get_v4(self):
         with tempfile.TemporaryDirectory() as tmp:

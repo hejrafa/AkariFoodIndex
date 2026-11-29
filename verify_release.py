@@ -6,6 +6,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from product_diet import ANSWERS
+
 # The five national tables and Akari's own label generics (source akariLabel:
 # the sports, supplement, snack and café-ingredient rows built from typical
 # labels under FoodIndex/reference/), every one of which ships verified.
@@ -68,6 +70,24 @@ def verify_rejections(directory, market, asset):
         raise ValueError('Rejection sidecar does not match the manifest counts: '+market)
 
 
+def verify_diet(db, market):
+    """A market file carries the products' diet answers (product_diet.py): both
+    columns, every answer one of the nine, every mark four letters of the rule's
+    alphabet, and in a market of a thousand products or more at least one in a
+    hundred answered, so a refresh never publishes a pack that lost its answers.
+    The app reads a pack with or without the columns; this gate is for what
+    leaves the build."""
+    columns = {row[1] for row in db.execute('PRAGMA table_info(sku)')}
+    if not {'diet', 'diet_marks'} <= columns: raise ValueError('No diet columns: '+market)
+    answers = ','.join(f"'{answer}'" for answer in sorted(ANSWERS))
+    if db.execute(f'SELECT count(*) FROM sku WHERE diet IS NOT NULL AND diet NOT IN ({answers})').fetchone()[0]:
+        raise ValueError('Malformed diet answer: '+market)
+    if db.execute("SELECT count(*) FROM sku WHERE diet_marks IS NULL OR diet_marks NOT GLOB '[y-][y-][ynmu-][ynmu-]'").fetchone()[0]:
+        raise ValueError('Malformed diet marks: '+market)
+    total, answered = db.execute('SELECT count(*), count(diet) FROM sku').fetchone()
+    if total >= 1000 and answered * 100 < total: raise ValueError(f'Only {answered} of {total} products carry a diet answer: '+market)
+
+
 def verify(directory):
     manifest=json.loads((directory/'manifest.json').read_text())
     if manifest.get('schemaVersion')!=4:raise ValueError('Expected schema 4')
@@ -91,6 +111,7 @@ def verify(directory):
             if asset[key] <= 0:raise ValueError('Empty market catalogue: '+market)
             if db.execute(f'SELECT count(*) FROM {table}').fetchone()[0]!=asset[key]:raise ValueError('Wrong count')
         if db.execute('SELECT count(*) FROM sku WHERE NOT json_valid(nutrients_json)').fetchone()[0]:raise ValueError('Malformed nutrients')
+        verify_diet(db, market)
         db.close()
         verify_rejections(directory, market, asset)
     return manifest

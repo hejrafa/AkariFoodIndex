@@ -34,6 +34,7 @@ from typing import Any, Iterable, Iterator
 from classify_artwork import classify, VERSION as CLASSIFICATION_VERSION
 from food_taxonomy import search_names
 from normalize_off_nutrition import normalize_record
+import product_diet
 from serving_validation import accepts as accepts_serving_label
 
 SCHEMA_VERSION = 4
@@ -441,6 +442,9 @@ def chain_menu_names() -> dict[str, str]:
     normalized name. A name counts only when one of its words is no word of a
     generic food in the index (Big Mac, Whopper, Frappuccino, McNuggets),
     so a chain's "Coleslaw" or "Blueberry Muffin" never claims another maker's.
+    A name a chain publishes in several markets (Big Mac) is claimed once, by
+    the German file where there is one, then Austria, Switzerland, the UK,
+    Ireland and the US, so the claim list does not change with the alphabet.
     The product index repository carries no chain file, staples or recipes:
     its refresh fetches the finished chains/menu-claims.json, which the data
     pack publishes to foods.joinakari.com, and reads the same names from it."""
@@ -462,8 +466,18 @@ def chain_menu_names() -> dict[str, str]:
             per100 = row.get("valuesPer100g") if isinstance(row.get("valuesPer100g"), dict) else {}
             values = {key: number for key in ("calories", "fat", "carbs", "protein")
                       if (number := finite(per100.get(key))) is not None}
+            if name in names and market_rank(names[name][2]) <= market_rank(path.stem):
+                continue
             names[name] = (chain, values, path.stem, chain_name)
     return names
+
+
+MARKET_RANK = {"de": 0, "at": 1, "ch": 2, "uk": 3, "ie": 4, "us": 5}
+
+
+def market_rank(stem: str) -> int:
+    """The order in which the markets' chain files claim a shared menu name."""
+    return MARKET_RANK.get(stem.rsplit("-", 1)[-1], 9)
 
 
 def claimed_menu_names() -> dict[str, Any]:
@@ -1069,9 +1083,10 @@ class IndexWriter:
                 nutrients_json, localized_names_json, generic_name,
                 localized_generic_names_json, categories_json,
                 category_tags_json, alcohol_classification, artwork_classification_json,
+                diet, diet_marks,
                 nutrient_count, micronutrient_count, completeness, quality_score,
                 source_modified_at, record_hash, validation_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(barcode) DO UPDATE SET
                 family_id=excluded.family_id,
                 product_name=excluded.product_name,
@@ -1096,6 +1111,8 @@ class IndexWriter:
                 category_tags_json=excluded.category_tags_json,
                 alcohol_classification=excluded.alcohol_classification,
                 artwork_classification_json=excluded.artwork_classification_json,
+                diet=excluded.diet,
+                diet_marks=excluded.diet_marks,
                 nutrient_count=excluded.nutrient_count,
                 micronutrient_count=excluded.micronutrient_count,
                 completeness=excluded.completeness,
@@ -1126,6 +1143,7 @@ class IndexWriter:
                 compact_json(classify(product.name, product.brand,
                                      generic_name(record, self.market.language_preferences),
                                      product_category_tags(record), product_categories(record)) or {}),
+                product_diet.answer(record), product_diet.marks(record),
                 len(product.nutrients), len(MICRONUTRIENTS.intersection(product.nutrients)),
                 completeness, product.quality_score, product.source_modified_at,
                 product.source_hash, compact_json(product.validation),
@@ -1281,6 +1299,8 @@ def main() -> None:
     parser.add_argument("--base-url", default=(
         "https://github.com/hejrafa/AkariFoodIndex/releases/latest/download"))
     parser.add_argument("--catalog-version")
+    parser.add_argument("--diet-review", type=Path,
+                        help="Review only: write every retained product's diet marks, answer and ingredient text to this JSONL file")
     parser.add_argument("--allow-legacy-csv-for-audit", action="store_true", help="Audit only: CSV loses reported-versus-estimated provenance")
     args = parser.parse_args()
     if args.menu_claims is not None:
@@ -1309,6 +1329,7 @@ def main() -> None:
         market.code: (args.output_dir / f"rejected-{market.code.lower()}.jsonl").open("w", encoding="utf-8")
         for market in args.market
     }
+    diet_review = args.diet_review.open("w", encoding="utf-8") if args.diet_review else None
     try:
         for scanned, record in enumerate(open_export(
                 args.off_export, gzip_input=args.off_export_gzip), 1):
@@ -1338,6 +1359,24 @@ def main() -> None:
                         continue
                     writers[market.code].add(product)
                     matched = True
+            if matched and diet_review is not None:
+                raw = product.record
+                answer, basis = product_diet.read(raw)
+                diet_review.write(json.dumps(
+                    {"code": product.barcode, "name": product.name, "brand": product.brand,
+                     "diet": answer, "marks": product_diet.marks(raw), "basis": basis,
+                     "labels": [tag for tag in string_list(raw.get("labels_tags")) if "veg" in tag.lower()],
+                     "analysis": string_list(raw.get("ingredients_analysis_tags")),
+                     "allergens": string_list(raw.get("allergens_tags")),
+                     "traces": string_list(raw.get("traces_tags")),
+                     "categories": string_list(raw.get("categories_tags"))[-6:],
+                     "shelf": sorted(set(string_list(raw.get("categories_tags"))) & (
+                         product_diet.MEAT_CATEGORIES | product_diet.SEA_CATEGORIES | product_diet.DAIRY_CATEGORIES
+                         | product_diet.EGG_CATEGORIES | product_diet.PLANT_CATEGORIES)),
+                     "unknownIngredients": raw.get("unknown_ingredients_n"),
+                     "ingredientCount": raw.get("ingredients_n"),
+                     "ingredients": (text(raw.get("ingredients_text_de")) or text(raw.get("ingredients_text")) or "")[:600],
+                     "scans": raw.get("unique_scans_n")}, ensure_ascii=False) + "\n")
             accepted += int(matched)
     except BaseException:
         for writer in writers.values():
@@ -1347,6 +1386,8 @@ def main() -> None:
     finally:
         for sidecar in sidecars.values():
             sidecar.close()
+        if diet_review is not None:
+            diet_review.close()
 
     results = [writers[market.code].finish() for market in args.market]
     for result in results:

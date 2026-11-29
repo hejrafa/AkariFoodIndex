@@ -1,0 +1,278 @@
+{
+ "version": 1,
+ "description": "Cases for the diet answer of a packaged product (FoodIndex/product_diet.py, README 'Packaged products'): the fields as the product database carries them, and the answer. check_diets.py runs them; a second reader of the rule (the app, for a product fetched online) can run the same list.",
+ "cases": [
+  {
+   "case": "a vegan label and a full plant reading",
+   "fields": {
+    "labels_tags": [
+     "en:vegetarian",
+     "en:vegan"
+    ],
+    "ingredients_analysis_tags": [
+     "en:palm-oil-free",
+     "en:vegan",
+     "en:vegetarian"
+    ],
+    "allergens_tags": [
+     "en:soybeans"
+    ]
+   },
+   "diet": "yyy",
+   "marks": "yyyy"
+  },
+  {
+   "case": "a vegan label and no ingredient list",
+   "fields": {
+    "labels_tags": [
+     "en:vegan"
+    ]
+   },
+   "diet": "yyy",
+   "marks": "yy--"
+  },
+  {
+   "case": "a vegan label, but milk declared as an allergen: not decided for the vegan",
+   "fields": {
+    "labels_tags": [
+     "en:vegan",
+     "en:vegetarian"
+    ],
+    "ingredients_analysis_tags": [
+     "en:vegan",
+     "en:vegetarian"
+    ],
+    "allergens_tags": [
+     "en:milk"
+    ]
+   },
+   "diet": "uyy",
+   "marks": "yyyy"
+  },
+  {
+   "case": "a vegan label against a reading that found an animal ingredient: not decided for the vegan",
+   "fields": {
+    "labels_tags": [
+     "en:vegan"
+    ],
+    "ingredients_analysis_tags": [
+     "en:non-vegan",
+     "en:vegetarian"
+    ]
+   },
+   "diet": "uyy",
+   "marks": "yyny"
+  },
+  {
+   "case": "no label, every ingredient read as plant",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:vegan",
+     "en:vegetarian"
+    ]
+   },
+   "diet": "yyy",
+   "marks": "--yy"
+  },
+  {
+   "case": "no label, a full plant reading, but egg declared as an allergen: not decided for the vegan",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:vegan",
+     "en:vegetarian"
+    ],
+    "allergens_tags": [
+     "en:eggs"
+    ]
+   },
+   "diet": "uyy",
+   "marks": "--yy"
+  },
+  {
+   "case": "the reading found milk, egg or honey and nothing a vegetarian avoids",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:non-vegan",
+     "en:vegetarian"
+    ],
+    "allergens_tags": [
+     "en:milk"
+    ]
+   },
+   "diet": "nyy",
+   "marks": "--ny"
+  },
+  {
+   "case": "the reading found an animal ingredient; whether a vegetarian eats it is open",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:non-vegan",
+     "en:maybe-vegetarian"
+    ]
+   },
+   "diet": "nuu",
+   "marks": "--nm"
+  },
+  {
+   "case": "not vegetarian by the reading, no shelf: fish or meat, nothing says",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:non-vegan",
+     "en:non-vegetarian"
+    ]
+   },
+   "diet": "nnu",
+   "marks": "--nn"
+  },
+  {
+   "case": "not vegetarian by the reading, filed under fish",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:non-vegan",
+     "en:non-vegetarian"
+    ],
+    "categories_tags": [
+     "en:seafood",
+     "en:fishes-and-their-products",
+     "en:fishes"
+    ]
+   },
+   "diet": "nny",
+   "marks": "--nn"
+  },
+  {
+   "case": "no ingredient list, filed under meat",
+   "fields": {
+    "categories_tags": [
+     "en:meats-and-their-products",
+     "en:meats",
+     "en:hams"
+    ]
+   },
+   "diet": "nnn",
+   "marks": "----"
+  },
+  {
+   "case": "no ingredient list, filed under dairy",
+   "fields": {
+    "categories_tags": [
+     "en:dairies",
+     "en:cheeses"
+    ]
+   },
+   "diet": "nuu",
+   "marks": "----"
+  },
+  {
+   "case": "a plant product filed under a meat shelf as well, with its vegan label",
+   "fields": {
+    "labels_tags": [
+     "en:vegan"
+    ],
+    "categories_tags": [
+     "en:meats",
+     "en:meat-analogues"
+    ]
+   },
+   "diet": "yyy",
+   "marks": "yy--"
+  },
+  {
+   "case": "a meat substitute without label or reading: the plant shelf stops the meat shelf, nothing is decided",
+   "fields": {
+    "categories_tags": [
+     "en:meats",
+     "en:meat-analogues"
+    ]
+   },
+   "diet": null,
+   "marks": "----"
+  },
+  {
+   "case": "milk declared as an allergen, no reading",
+   "fields": {
+    "allergens_tags": [
+     "en:milk"
+    ]
+   },
+   "diet": "nuu",
+   "marks": "----"
+  },
+  {
+   "case": "milk as an allergen and as a trace: not a clear statement",
+   "fields": {
+    "allergens_tags": [
+     "en:milk"
+    ],
+    "traces_tags": [
+     "en:milk",
+     "en:nuts"
+    ]
+   },
+   "diet": null,
+   "marks": "----"
+  },
+  {
+   "case": "a vegetarian label, vegan unknown",
+   "fields": {
+    "labels_tags": [
+     "en:vegetarian"
+    ],
+    "ingredients_analysis_tags": [
+     "en:vegan-status-unknown",
+     "en:vegetarian"
+    ]
+   },
+   "diet": "uyy",
+   "marks": "-yuy"
+  },
+  {
+   "case": "maybe and unknown readings decide nothing",
+   "fields": {
+    "ingredients_analysis_tags": [
+     "en:maybe-vegan",
+     "en:vegetarian-status-unknown"
+    ]
+   },
+   "diet": null,
+   "marks": "--mu"
+  },
+  {
+   "case": "nothing at all",
+   "fields": {},
+   "diet": null,
+   "marks": "----"
+  },
+  {
+   "case": "a search hit of the proxy: the lists are named labels and categories, no reading and no allergens",
+   "fields": {
+    "labels": [
+     "en:vegetarian",
+     "en:vegan",
+     "en:no-gluten"
+    ],
+    "categories": [
+     "en:plant-based-foods",
+     "en:mayonnaises"
+    ]
+   },
+   "diet": "yyy",
+   "marks": "yy--"
+  },
+  {
+   "case": "a search hit filed under fish",
+   "fields": {
+    "labels": [
+     "en:msc"
+    ],
+    "categories": [
+     "en:seafood",
+     "en:fishes",
+     "en:smoked-salmons"
+    ]
+   },
+   "diet": "nny",
+   "marks": "----"
+  }
+ ]
+}

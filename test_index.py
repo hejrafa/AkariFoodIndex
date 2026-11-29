@@ -511,6 +511,32 @@ class FoodIndexBuilderTests(unittest.TestCase):
             database.close()
             self.assertEqual(product, ("per100Milliliters", "ml", 500, 28))
 
+    def test_builder_stores_each_product_diet_answer_and_its_marks(self) -> None:
+        """Every case of the rule (diets/product-diet-cases.json) goes through a build:
+        the pack's sku row carries the case's answer and marks, and a product nothing
+        is known about carries no answer. The app reads the column where a pack has it."""
+        cases = json.loads((ROOT / "diets" / "product-diet-cases.json").read_text(encoding="utf-8"))["cases"]
+
+        def barcode(index: int) -> str:
+            digits = f"400000{index:06d}"
+            check = (10 - sum(int(digit) * (3 if place % 2 else 1) for place, digit in enumerate(digits)) % 10) % 10
+            return f"{digits}{check}"
+
+        values = [{**record(barcode(index), f"Probe {index}", 200 + index, 100, brand=f"Marke {index}"), **case["fields"]}
+                  for index, case in enumerate(cases)]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "dist"
+            build(values, output)
+            database = sqlite3.connect(output / "akari-food-de.sqlite")
+            try:
+                stored = {row[0]: row[1:] for row in database.execute("SELECT barcode, diet, diet_marks FROM sku")}
+            finally:
+                database.close()
+        self.assertEqual(len(stored), len(cases))
+        for index, case in enumerate(cases):
+            self.assertEqual(stored[barcode(index)], (case["diet"], case["marks"]), case["case"])
+        self.assertTrue(any(case["diet"] is None for case in cases))
+
     def test_builder_persists_authoritative_alcohol_classification(self) -> None:
         cocktail = record("3017620422003", "Sex on the Beach", 120, 0,
                           brand="Example")
